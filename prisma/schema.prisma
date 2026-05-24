@@ -1,0 +1,199 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+model User {
+  id             String   @id @default(cuid())
+  email          String?  @unique
+  phone          String?  @unique
+  passwordHash   String?
+  name           String
+  image          String?
+  authProvider   String   @default("email")
+  bio            String?
+  headline       String?
+  university     String?
+  graduationYear Int?
+  skills         String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  accounts      OAuthAccount[]
+  ownedGroups   Group[]        @relation("GroupOwner")
+  memberships   GroupMember[]
+  jobsPosted    Job[]
+  applications  Application[]
+  resources     Resource[]
+  reminders     Reminder[]
+  notifications Notification[]
+}
+
+model OAuthAccount {
+  id             String @id @default(cuid())
+  userId         String
+  provider       String
+  providerUserId String
+  user           User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerUserId])
+}
+
+model OtpCode {
+  id        String   @id @default(cuid())
+  phone     String
+  code      String
+  expiresAt DateTime
+  attempts  Int      @default(0)
+  createdAt DateTime @default(now())
+
+  @@index([phone])
+}
+
+model Group {
+  id          String   @id @default(cuid())
+  name        String
+  description String?
+  inviteCode  String   @unique
+  ownerId     String
+  owner       User     @relation("GroupOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  members      GroupMember[]
+  jobs         Job[]
+  resources    Resource[]
+  applications Application[]
+  reminders    Reminder[]
+}
+
+model GroupMember {
+  id       String     @id @default(cuid())
+  userId   String
+  groupId  String
+  role     MemberRole @default(MEMBER)
+  joinedAt DateTime   @default(now())
+  user     User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  group    Group      @relation(fields: [groupId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, groupId])
+}
+
+enum MemberRole {
+  OWNER
+  ADMIN
+  MEMBER
+}
+
+model Job {
+  id          String    @id @default(cuid())
+  groupId     String
+  title       String
+  company     String
+  location    String?
+  url         String?
+  description String?
+  status      JobStatus @default(OPEN)
+  postedById  String
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  group        Group         @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  postedBy     User          @relation(fields: [postedById], references: [id], onDelete: Cascade)
+  applications Application[]
+}
+
+enum JobStatus {
+  OPEN
+  CLOSED
+}
+
+model Application {
+  id        String            @id @default(cuid())
+  userId    String
+  groupId   String?
+  jobId     String?
+  company   String
+  role      String
+  status    ApplicationStatus @default(SAVED)
+  notes     String?
+  appliedAt DateTime?
+  createdAt DateTime          @default(now())
+  updatedAt DateTime          @updatedAt
+
+  user  User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  group Group? @relation(fields: [groupId], references: [id], onDelete: SetNull)
+  job   Job?   @relation(fields: [jobId], references: [id], onDelete: SetNull)
+}
+
+enum ApplicationStatus {
+  SAVED
+  APPLIED
+  PHONE_SCREEN
+  INTERVIEW
+  OFFER
+  REJECTED
+  WITHDRAWN
+}
+
+model Resource {
+  id           String       @id @default(cuid())
+  groupId      String
+  title        String
+  url          String?
+  type         ResourceType @default(LINK)
+  description  String?
+  uploadedById String
+  createdAt    DateTime     @default(now())
+
+  group      Group @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  uploadedBy User  @relation(fields: [uploadedById], references: [id], onDelete: Cascade)
+}
+
+enum ResourceType {
+  ARTICLE
+  VIDEO
+  DOC
+  LINK
+  TEMPLATE
+  OTHER
+}
+
+model Reminder {
+  id        String   @id @default(cuid())
+  userId    String
+  groupId   String?
+  title     String
+  message   String?
+  dueAt     DateTime
+  completed Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  user  User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  group Group? @relation(fields: [groupId], references: [id], onDelete: SetNull)
+}
+
+model Notification {
+  id        String           @id @default(cuid())
+  userId    String
+  type      NotificationType @default(GENERAL)
+  title     String
+  message   String
+  read      Boolean          @default(false)
+  link      String?
+  createdAt DateTime         @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+enum NotificationType {
+  JOB_POSTED
+  MEMBER_JOINED
+  APPLICATION_UPDATE
+  REMINDER
+  RESOURCE_ADDED
+  GENERAL
+}
